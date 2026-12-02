@@ -1,0 +1,536 @@
+
+--// SILENCE - FULL MERGED FIX
+--// Delta Executor | PC + Mobile
+--// No Chase | Normal Speed: 70 | Visible Speed: 15.2
+--// Sight Range: 200 studs
+
+getgenv().OgHungerNewSpawner = nil
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+
+local NORMAL_SPEED = 70
+local VISIBLE_SPEED = 15.2
+local SIGHT_RANGE = 200
+local MOVE_DAMAGE = 75
+local MOVE_THRESHOLD = 0.12
+local DAMAGE_COOLDOWN = 0.5
+
+local active = false
+local monitorConnection
+local lastPosition
+local lastEntityPosition
+local trackedEntity
+local lastDamageTime = 0
+local wasCrouching = false
+
+--// LOAD SPAWNER
+local success, Spawner = pcall(function()
+    return loadstring(game:HttpGet(
+        "https://raw.githubusercontent.com/eoyoustme/Mayhem-Remake/refs/heads/main/OgHungerNewSpawner"
+    ))()
+end)
+
+if not success or not Spawner then
+    warn("Silence: could not load spawner")
+    return
+end
+
+--// JUMPSCARE
+local function playSilenceJumpscare()
+    task.spawn(function()
+        local playerGui = player:WaitForChild("PlayerGui")
+
+        local oldGui = playerGui:FindFirstChild("JumpscareOverlay")
+        if oldGui then
+            oldGui:Destroy()
+        end
+
+        local screenGui = Instance.new("ScreenGui")
+        screenGui.Name = "JumpscareOverlay"
+        screenGui.IgnoreGuiInset = true
+        screenGui.DisplayOrder = 999999
+        screenGui.ResetOnSpawn = false
+        screenGui.Parent = playerGui
+
+        local imageLabel = Instance.new("ImageLabel")
+        imageLabel.BackgroundTransparency = 1
+        imageLabel.BorderSizePixel = 0
+        imageLabel.Size = UDim2.fromScale(1, 1)
+        imageLabel.Position = UDim2.fromScale(0, 0)
+        imageLabel.ScaleType = Enum.ScaleType.Stretch
+        imageLabel.ImageTransparency = 0
+        imageLabel.ImageColor3 = Color3.fromRGB(85, 0, 127)
+        imageLabel.Parent = screenGui
+
+        local images = {
+            "rbxassetid://134346506410955",
+            "rbxassetid://7578853379",
+            "rbxassetid://103846711769666",
+            "rbxassetid://78199392475572"
+        }
+
+        local duration = 1.5
+        local startTime = os.clock()
+        local index = 1
+
+        local tween = TweenService:Create(
+            imageLabel,
+            TweenInfo.new(duration, Enum.EasingStyle.Linear),
+            {ImageTransparency = 1}
+        )
+        tween:Play()
+
+        while os.clock() - startTime < duration do
+            if not screenGui.Parent then
+                return
+            end
+
+            imageLabel.Image = images[index]
+            index = index % #images + 1
+            task.wait(0.03)
+        end
+
+        if screenGui.Parent then
+            screenGui:Destroy()
+        end
+    end)
+end
+
+--// CONFIG
+local silenceConfig = {
+    Entity = {
+        Name = "Silence",
+        Asset = "https://github.com/tranthienhao872-ship-it/Hardcore-Retake/raw/refs/heads/main/model%2010959918411%20Studio%20Lite%20WorkspaceSilence(2).rbxmx",
+        HeightOffset = -2
+    },
+
+    Lights = {
+        Flicker = {
+            Enabled = true,
+            Duration = 5
+        },
+        Shatter = true,
+        Repair = false
+    },
+
+    Earthquake = {
+        Enabled = false
+    },
+
+    Spawned = {
+        ChangeColorWhenSpawn = true,
+        Rainbow = false,
+        Color = Color3.fromRGB(255, 0, 0)
+    },
+
+    CameraShake = {
+        Enabled = true,
+        Range = 100,
+        Values = {12, 20, 0.1, 1}
+    },
+
+    Movement = {
+        Speed = NORMAL_SPEED,
+        SpeedFast = 370,
+
+        -- Không đuổi theo người chơi
+        ChasePlayerWhenSee = false,
+        SpeedWhenChase = VISIBLE_SPEED,
+
+        MoveFastNotEnter = false,
+        Delay = 1,
+        Reversed = false,
+        EndWhenEnterLatestRoom = false,
+        EndDelay = 2.5,
+        ReboundMoving = false,
+        TweenSecond = 1.5,
+        ReboundMoveStyle = false,
+        ReboundStyleTimes = 3,
+        ReboundStyleSound = "rbxassetid://130994177179386",
+        ReboundStyleVolume = 5
+    },
+
+    Jumpscare = {
+        Enabled = false,
+        Image1 = "rbxassetid://11253398403",
+        Image2 = "rbxassetid://12293509957",
+        Sound1 = "rbxassetid://0",
+        Sound2 = "rbxassetid://109582246349306",
+        Tease = {
+            [1] = true,
+            Min = 1,
+            Max = 1
+        },
+        Flashing = {
+            [1] = true,
+            [2] = Color3.fromRGB(255, 255, 255)
+        },
+        Shake = true
+    },
+
+    Rebounding = {
+        Enabled = false,
+        Type = "Ambush",
+        Min = 1,
+        Max = 1,
+        Delay = 2
+    },
+
+    Damage = {
+        Enabled = false,
+        KillOnMove = false,
+        Range = 200,
+        Amount = 125,
+        IgnoreHiding = false,
+
+        JumpscareRipper = {
+            Enabled = false,
+            TargetPartName = "Ripe",
+            AttachmentName = "ripe",
+            ParticleName = "ParticleEmitter",
+            ParticleTexture = "rbxassetid://12737595583",
+            SoundUrl = "https://github.com/eoyoustme/back/raw/main/Kill_with_static.mp3",
+            SlamSoundId = "rbxassetid://0",
+            EndSoundId = "rbxassetid://4988621968",
+            Images = {
+                "rbxassetid://8482795900",
+                "rbxassetid://236542974",
+                "rbxassetid://184251462",
+                "rbxassetid://236777652"
+            },
+            FlashDuration = 1.6
+        }
+    },
+
+    Crucifixion = {
+        Enabled = true,
+        Range = 40,
+        Resist = false,
+        Break = true
+    },
+
+    Death = {
+        Type = "Guiding",
+        Hints = {
+            "You die by Quietness..",
+            "She's doesn't like annoying..",
+            "Be careful.. don't move..",
+            "Don't move you be better.."
+        },
+        Cause = "Quietness"
+    }
+}
+
+local entity = Spawner:Create(silenceConfig)
+
+--// FIND SILENCE
+local function findSilence()
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj:IsA("Model") and obj.Name == "Silence" then
+            return obj
+        end
+    end
+    return nil
+end
+
+local function getRoot(model)
+    if not model then
+        return nil
+    end
+
+    return model:FindFirstChild("HumanoidRootPart")
+        or model.PrimaryPart
+        or model:FindFirstChild("Torso")
+        or model:FindFirstChild("UpperTorso")
+        or model:FindFirstChildWhichIsA("BasePart", true)
+end
+
+local function getHumanoid(character)
+    return character and character:FindFirstChildOfClass("Humanoid")
+end
+
+--// LINE OF SIGHT
+local function canSeePlayer(model, character)
+    local entityRoot = getRoot(model)
+    local playerRoot = getRoot(character)
+
+    if not entityRoot or not playerRoot then
+        return false
+    end
+
+    local direction = playerRoot.Position - entityRoot.Position
+
+    if direction.Magnitude > SIGHT_RANGE then
+        return false
+    end
+
+    if direction.Magnitude < 0.01 then
+        return true
+    end
+
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {model, character}
+    params.IgnoreWater = true
+
+    return workspace:Raycast(
+        entityRoot.Position,
+        direction,
+        params
+    ) == nil
+end
+
+--// UPDATE SPEED SETTINGS
+local function setSpeedValues(model, speed)
+    silenceConfig.Movement.Speed = speed
+    silenceConfig.Movement.ChasePlayerWhenSee = false
+    silenceConfig.Movement.SpeedWhenChase = VISIBLE_SPEED
+
+    if not model then
+        return
+    end
+
+    local humanoid = model:FindFirstChildWhichIsA("Humanoid", true)
+    if humanoid then
+        humanoid.WalkSpeed = speed
+    end
+
+    for _, obj in ipairs(model:GetDescendants()) do
+        if obj:IsA("NumberValue") or obj:IsA("IntValue") then
+            if obj.Name == "Speed"
+                or obj.Name == "MovementSpeed"
+                or obj.Name == "CurrentSpeed" then
+                obj.Value = speed
+            elseif obj.Name == "SpeedWhenChase" then
+                obj.Value = VISIBLE_SPEED
+            end
+        end
+    end
+
+    if model:GetAttribute("ChasePlayerWhenSee") ~= nil then
+        model:SetAttribute("ChasePlayerWhenSee", false)
+    end
+
+    for _, name in ipairs({
+        "Speed",
+        "MovementSpeed",
+        "CurrentSpeed"
+    }) do
+        if model:GetAttribute(name) ~= nil then
+            model:SetAttribute(name, speed)
+        end
+    end
+
+    if model:GetAttribute("SpeedWhenChase") ~= nil then
+        model:SetAttribute("SpeedWhenChase", VISIBLE_SPEED)
+    end
+end
+
+--// LIMIT ACTUAL MOVEMENT
+--// Limits observed displacement without targeting the player.
+--// Keeps the current travel direction instead of steering toward the player.
+local function limitEntityMovement(model, speed, dt)
+    if not model or not model.Parent or dt <= 0 then
+        return
+    end
+
+    local currentPivot = model:GetPivot()
+    local currentPosition = currentPivot.Position
+
+    if trackedEntity ~= model or not lastEntityPosition then
+        trackedEntity = model
+        lastEntityPosition = currentPosition
+        return
+    end
+
+    local displacement = currentPosition - lastEntityPosition
+    local distance = displacement.Magnitude
+    local maxDistance = speed * dt
+
+    -- Ignore tiny replication/tween fluctuations.
+    if distance > maxDistance and distance > 0.001 then
+        local limitedPosition =
+            lastEntityPosition + displacement.Unit * maxDistance
+
+        local rotation = currentPivot - currentPosition
+
+        pcall(function()
+            model:PivotTo(CFrame.new(limitedPosition) * rotation)
+        end)
+
+        lastEntityPosition = limitedPosition
+    else
+        lastEntityPosition = currentPosition
+    end
+end
+
+--// CROUCH DETECTION
+local function isCrouching(character, humanoid)
+    return character:GetAttribute("Crouching") == true
+        or character:GetAttribute("Crouch") == true
+        or character:GetAttribute("IsCrouching") == true
+        or humanoid:GetAttribute("Crouching") == true
+        or humanoid:GetAttribute("IsCrouching") == true
+end
+
+--// STOP MONITOR
+local function stopMonitor()
+    active = false
+
+    if monitorConnection then
+        monitorConnection:Disconnect()
+        monitorConnection = nil
+    end
+
+    lastPosition = nil
+    lastEntityPosition = nil
+    trackedEntity = nil
+    wasCrouching = false
+
+    silenceConfig.Movement.Speed = NORMAL_SPEED
+    silenceConfig.Movement.ChasePlayerWhenSee = false
+    silenceConfig.Movement.SpeedWhenChase = VISIBLE_SPEED
+end
+
+--// SPEED + DAMAGE MONITOR
+local function startMonitor()
+    if monitorConnection then
+        monitorConnection:Disconnect()
+        monitorConnection = nil
+    end
+
+    active = true
+    lastPosition = nil
+    lastEntityPosition = nil
+    trackedEntity = nil
+    wasCrouching = false
+
+    monitorConnection = RunService.Heartbeat:Connect(function(dt)
+        if not active then
+            return
+        end
+
+        local character = player.Character
+        local playerRoot = getRoot(character)
+        local humanoid = getHumanoid(character)
+        local model = findSilence()
+
+        if not character or not playerRoot or not humanoid or not model then
+            lastPosition = nil
+            lastEntityPosition = nil
+            trackedEntity = nil
+            wasCrouching = false
+            return
+        end
+
+        local visible = canSeePlayer(model, character)
+        local targetSpeed = visible and VISIBLE_SPEED or NORMAL_SPEED
+
+        -- Disable chase and update speed-related properties.
+        setSpeedValues(model, targetSpeed)
+
+        -- Limit actual observed movement as well as WalkSpeed.
+        limitEntityMovement(model, targetSpeed, dt)
+
+        -- Movement damage
+        local position = playerRoot.Position
+        local moved = lastPosition ~= nil
+            and (position - lastPosition).Magnitude > MOVE_THRESHOLD
+
+        local crouching = isCrouching(character, humanoid)
+        local startedCrouching = crouching and not wasCrouching
+
+        if visible and (moved or startedCrouching) then
+            local now = os.clock()
+
+            if now - lastDamageTime >= DAMAGE_COOLDOWN then
+                lastDamageTime = now
+
+                if humanoid.Health > 0 then
+                    humanoid:TakeDamage(MOVE_DAMAGE)
+                end
+            end
+        end
+
+        lastPosition = position
+        wasCrouching = crouching
+    end)
+end
+
+--// CALLBACKS
+entity:SetCallback("OnSpawned", function()
+    playSilenceJumpscare()
+
+    local sound5 = Instance.new("Sound")
+    sound5.PlaybackSpeed = 0.6
+    sound5.Volume = 10
+    sound5.SoundId = "rbxassetid://"
+    sound5.Parent = workspace
+    sound5:Play()
+
+    local pitch = Instance.new("PitchShiftSoundEffect")
+    pitch.Octave = 0.875
+    pitch.Parent = sound5
+
+    task.spawn(function()
+        local CameraShaker = require(
+            game.ReplicatedStorage:WaitForChild("CameraShaker")
+        )
+
+        local camera = workspace.CurrentCamera
+
+        local introShake = CameraShaker.new(
+            Enum.RenderPriority.Camera.Value,
+            function(offset)
+                if camera then
+                    camera.CFrame = camera.CFrame * offset
+                end
+            end
+        )
+
+        introShake:Start()
+        introShake:Shake(CameraShaker.Presets.Earthquake)
+
+        task.wait(5.771)
+
+        if sound5.Parent then
+            sound5:Destroy()
+        end
+
+        introShake:StopSustained(0.2)
+    end)
+
+    startMonitor()
+end)
+
+entity:SetCallback("OnStartMoving", function()
+end)
+
+entity:SetCallback("OnEnterRoom", function(room: Model, firstTime: boolean)
+end)
+
+entity:SetCallback("OnLookAt", function(lineOfSight: boolean)
+end)
+
+entity:SetCallback("OnRebounding", function(startOfRebound: boolean)
+end)
+
+entity:SetCallback("EndWhenGO", function()
+end)
+
+entity:SetCallback("OnDespawning", function()
+    stopMonitor()
+end)
+
+entity:SetCallback("OnDespawned", function()
+    stopMonitor()
+end)
+
+entity:SetCallback("OnDamagePlayer", function(newHealth: number)
+end)
+
+entity:Run(true)
