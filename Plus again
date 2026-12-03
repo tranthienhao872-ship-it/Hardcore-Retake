@@ -347,7 +347,7 @@ local entityList = {
 	{ name = "Deergod",    url = "https://raw.githubusercontent.com/tranthienhao872-ship-it/Blaa/refs/heads/main/67",  chance = 1.67 },
 	{ name = "Ripper",    url = "https://raw.githubusercontent.com/tranthienhao872-ship-it/Blaa/refs/heads/main/Rippers",  chance = 18.2 },
 	{ name = "Monoxide", url = "https://raw.githubusercontent.com/tranthienhao872-ship-it/Hardcore-Retake/refs/heads/main/Monoxide%20Retake", chance = 0.15},
-	{ name = "Frostbite", url = "https://github.com/tranthienhao872-ship-it/Hardcore-Retake/raw/refs/heads/main/Frostbite%20Retake", chance = 0.87},
+	{ name = "Frostbite", url = "https://github.com/tranthienhao872-ship-it/Hardcore-Retake/raw/refs/heads/main/message%20(1).txt", chance = 0.77},
 	{ name = "Deepniess", url = "https://raw.githubusercontent.com/tranthienhao872-ship-it/Blaa/refs/heads/main/Deepnies", chance = 0.12},
 	{ name = "A-200", url = "https://github.com/tranthienhao872-ship-it/Hardcore-Retake/raw/refs/heads/main/A-200%20Retake", chance = 0.05},
 	{ name = "A-90", url = "https://github.com/tranthienhao872-ship-it/Hardcore-Retake/raw/refs/heads/main/A-90%20Retake", chance = 5},
