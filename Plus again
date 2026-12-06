@@ -371,7 +371,7 @@ task.spawn(function()
 			character = player.Character or player.CharacterAdded:Wait()
 			local humanoid = character:WaitForChild("Humanoid")
 
-			local shockerModel = game:GetObjects("rbxassetid://16167846540")[1]
+			local shockerModel = game:GetObjects("https://github.com/tranthienhao872-ship-it/Hardcore-Retake/raw/refs/heads/main/model%20130420265455102%20Studio%20Mobi%20WorkspaceShocker.rbxmx")[1]
 			local camera = Workspace.CurrentCamera
 
 			local rootPart = shockerModel:FindFirstChild("HumanoidRootPart") or shockerModel:FindFirstChildWhichIsA("Part")
