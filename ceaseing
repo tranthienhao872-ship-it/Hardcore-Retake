@@ -1,0 +1,556 @@
+
+--==================================================
+-- CEASE - CUSTOM MOVEMENT DETECTION
+--==================================================
+
+getgenv().OgHungerNewSpawner = nil
+
+local success, Spawner = pcall(function()
+    return loadstring(game:HttpGet(
+        "https://raw.githubusercontent.com/eoyoustme/Mayhem-Remake/refs/heads/main/OgHungerNewSpawner"
+    ))()
+end)
+
+if not success or not Spawner then
+    warn("[CEASE] Failed to load Spawner")
+    return
+end
+
+--==================================================
+-- SERVICES
+--==================================================
+
+local Players = game:GetService("Players")
+local Lighting = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
+local SoundService = game:GetService("SoundService")
+local RunService = game:GetService("RunService")
+
+local Player = Players.LocalPlayer
+
+--==================================================
+-- CONFIG
+--==================================================
+
+local DAMAGE_AMOUNT = 100
+local DAMAGE_COOLDOWN = 1
+
+-- Actual player movement threshold
+local MOVEMENT_THRESHOLD = 0.35
+
+-- Sampling interval
+local SAMPLE_INTERVAL = 0.2
+
+-- Cease detection range
+local DETECTION_RANGE = 40
+
+-- Ignore contact distance
+local SAFE_CONTACT_DISTANCE = 5
+
+--==================================================
+-- BLUE EFFECT
+--==================================================
+
+local oldEffect = Lighting:FindFirstChild("CeaseBlueEffect")
+
+if oldEffect then
+    oldEffect:Destroy()
+end
+
+local BlueEffect = Instance.new("ColorCorrectionEffect")
+BlueEffect.Name = "CeaseBlueEffect"
+BlueEffect.TintColor = Color3.fromRGB(255,255,255)
+BlueEffect.Brightness = 0
+BlueEffect.Contrast = 0
+BlueEffect.Saturation = 0
+BlueEffect.Parent = Lighting
+
+local SpawnTween
+local DespawnTween
+
+--==================================================
+-- SPAWN SOUND
+--==================================================
+
+local function PlayCeaseSpawnSounds()
+
+    local sounds = {
+        {
+            Id = "rbxassetid://166047422",
+            Pitch = 1
+        },
+        {
+            Id = "rbxassetid://9125632539",
+            Pitch = 0.5
+        }
+    }
+
+    for _, data in ipairs(sounds) do
+
+        local sound = Instance.new("Sound")
+        sound.Name = "CeaseSpawnSound"
+        sound.SoundId = data.Id
+        sound.Volume = 5
+        sound.PlaybackSpeed = data.Pitch
+        sound.Parent = SoundService
+
+        sound:Play()
+
+        sound.Ended:Connect(function()
+            sound:Destroy()
+        end)
+
+        task.delay(60, function()
+            if sound.Parent then
+                sound:Destroy()
+            end
+        end)
+    end
+end
+
+--==================================================
+-- SPAWN EFFECT
+--==================================================
+
+local function CeaseSpawnEffect()
+
+    if DespawnTween then
+        DespawnTween:Cancel()
+    end
+
+    if SpawnTween then
+        SpawnTween:Cancel()
+    end
+
+    BlueEffect.TintColor = Color3.fromRGB(255,255,255)
+    BlueEffect.Brightness = 0
+    BlueEffect.Contrast = 0
+
+    SpawnTween = TweenService:Create(
+        BlueEffect,
+        TweenInfo.new(
+            1.5,
+            Enum.EasingStyle.Sine,
+            Enum.EasingDirection.Out
+        ),
+        {
+            TintColor = Color3.fromRGB(0,85,255),
+            Brightness = -0.08,
+            Contrast = 0.15
+        }
+    )
+
+    SpawnTween:Play()
+    PlayCeaseSpawnSounds()
+end
+
+--==================================================
+-- DESPAWN EFFECT
+--==================================================
+
+local function CeaseDespawnEffect()
+
+    if SpawnTween then
+        SpawnTween:Cancel()
+    end
+
+    if DespawnTween then
+        DespawnTween:Cancel()
+    end
+
+    DespawnTween = TweenService:Create(
+        BlueEffect,
+        TweenInfo.new(
+            2.5,
+            Enum.EasingStyle.Sine,
+            Enum.EasingDirection.Out
+        ),
+        {
+            TintColor = Color3.fromRGB(255,255,255),
+            Brightness = 0,
+            Contrast = 0,
+            Saturation = 0
+        }
+    )
+
+    DespawnTween:Play()
+end
+
+--==================================================
+-- CREATE CEASE
+--==================================================
+
+local entity = Spawner:Create({
+
+    Entity = {
+        Name = "Cease",
+        Asset = "https://github.com/tranthienhao872-ship-it/Hardcore-Retake/raw/refs/heads/main/model%2010959918411%20Studio%20Lite%20WorkspaceCeaseStopping(1).rbxmx",
+        HeightOffset = -1
+    },
+
+    Lights = {
+        Flicker = {
+            Enabled = true,
+            Duration = 1
+        },
+        Shatter = false,
+        Repair = false
+    },
+
+    Earthquake = {
+        Enabled = true
+    },
+
+    Spawned = {
+        ChangeColorWhenSpawn = false,
+        Rainbow = false,
+        Color = Color3.fromRGB(0,85,255)
+    },
+
+    CameraShake = {
+        Enabled = true,
+        Range = 155,
+        Values = {1.6,20,0.1,1}
+    },
+
+    Movement = {
+        Speed = 75,
+        SpeedFast = 470,
+        MoveFastNotEnter = false,
+        IsMoveWhenWHere = false,
+        Delay = 6.8,
+        Reversed = false,
+        EndWhenEnterLatestRoom = false,
+        EndDelay = 0,
+
+        ReboundMoving = false,
+        TweenSecond = 1.5,
+
+        ReboundMoveStyle = false,
+        ReboundStyleTimes = 5,
+        ReboundStyleSound = "rbxassetid://9114221327",
+        ReboundStyleVolume = 5,
+        ReboundStyleDelay = 2,
+        IsMoveBackWardAndMore = false,
+
+        FasterAndFaster = false,
+
+        -- No player chasing
+        ChasePlayerWhenSee = false,
+        SpeedWhenChase = 35,
+
+        GlitchMove = false,
+        GlitchMoveSoundId = "rbxassetid://0",
+
+        Fakeout = {
+            Enabled = false,
+            RandomFakeout = false,
+            EndSound = "rbxassetid://0",
+            EndDelay = 2,
+            SpeedMultiplier = 1
+        }
+    },
+
+    -- Disable jumpscare
+
+    Jumpscare = {
+        Enabled = false,
+        Image1 = "rbxassetid://11253398403",
+        Image2 = "rbxassetid://12293509957",
+        Sound1 = "rbxassetid://0",
+        Sound2 = "rbxassetid://109582246349306",
+
+        Tease = {
+            [1] = false,
+            Min = 1,
+            Max = 1
+        },
+
+        Flashing = {
+            [1] = false,
+            [2] = Color3.fromRGB(255,255,255)
+        },
+
+        Shake = false
+    },
+
+    Rebounding = {
+        Enabled = false,
+        Type = "Ambush",
+        Min = 1,
+        Max = 1,
+        Delay = 2
+    },
+
+    -- IMPORTANT:
+    -- Disable built-in damage.
+    -- Custom movement detector is separate.
+
+    Damage = {
+        Enabled = false,
+        KillOnMove = false,
+        Range = 40,
+        Amount = 100,
+        Cooldown = 1,
+        IgnoreHiding = false,
+
+        JumpscareRipper = {
+            Enabled = false,
+            TargetPartName = "Ripe",
+            AttachmentName = "ripe",
+            ParticleName = "ParticleEmitter",
+            ParticleTexture = "rbxassetid://12737595583",
+            SoundUrl = "https://github.com/eoyoustme/back/raw/main/Kill_with_static.mp3",
+            SlamSoundId = "rbxassetid://0",
+            EndSoundId = "rbxassetid://4988621968",
+
+            Images = {
+                "rbxassetid://8482795900",
+                "rbxassetid://236542974",
+                "rbxassetid://184251462",
+                "rbxassetid://236777652"
+            },
+
+            FlashDuration = 1.6
+        }
+    },
+
+    Crucifixion = {
+        Type = "Guiding",
+        Enabled = true,
+        Range = 40,
+        Resist = false,
+        Break = true
+    },
+
+    Death = {
+        Type = "Guiding",
+        Hints = {"Death","Hints","Go","Here"},
+        Cause = "Cease"
+    }
+})
+
+--==================================================
+-- CALLBACKS
+--==================================================
+
+entity:SetCallback("OnSpawned", function()
+    CeaseSpawnEffect()
+end)
+
+entity:SetCallback("OnStartMoving", function()
+end)
+
+entity:SetCallback("OnEnterRoom", function(room: Model, firstTime: boolean)
+end)
+
+entity:SetCallback("OnLookAt", function(lineOfSight: boolean)
+end)
+
+entity:SetCallback("OnRebounding", function(startOfRebound: boolean)
+end)
+
+entity:SetCallback("PlayerGetSee", function()
+end)
+
+entity:SetCallback("EndWhenGO", function()
+end)
+
+entity:SetCallback("OnDespawning", function()
+end)
+
+entity:SetCallback("OnDespawned", function()
+    CeaseDespawnEffect()
+end)
+
+entity:SetCallback("OnDamagePlayer", function(newHealth: number)
+end)
+
+entity:SetCallback("OnReachedNode", function(node: BasePart)
+end)
+
+entity:SetCallback("OnKillPlayer", function()
+end)
+
+entity:SetCallback("CrucifixionOverwrite", function()
+end)
+
+entity:SetCallback("OnFakeoutStart", function()
+end)
+
+entity:SetCallback("OnFakeoutEnd", function()
+end)
+
+entity:SetCallback("OnReboundStyle", function(newEntity: any)
+end)
+
+entity:SetCallback("OnNotReachedLatestRoom", function(room: Model, latestRoom: Model)
+end)
+
+entity:SetCallback("OnReachedLatestRoom", function(room: Model)
+end)
+
+entity:SetCallback("OnLeftLatestRoom", function(room: Model)
+end)
+
+--==================================================
+-- RUN CEASE
+--==================================================
+
+entity:Run(true)
+
+--==================================================
+-- CUSTOM MOVEMENT DETECTION
+--==================================================
+
+local lastPosition = nil
+local lastDamageTime = 0
+local elapsed = 0
+
+local function FindCeaseModel()
+
+    for _, object in ipairs(workspace:GetDescendants()) do
+
+        if object:IsA("Model") and object.Name == "Cease" then
+            return object
+        end
+    end
+
+    return nil
+end
+
+local function GetCeaseOrigin(model)
+
+    local head = model:FindFirstChild("Head", true)
+
+    if head and head:IsA("BasePart") then
+        return head.Position
+    end
+
+    if model.PrimaryPart then
+        return model.PrimaryPart.Position
+    end
+
+    local root = model:FindFirstChild("HumanoidRootPart", true)
+
+    if root and root:IsA("BasePart") then
+        return root.Position
+    end
+
+    return model:GetPivot().Position
+end
+
+-- Check direct line of sight
+
+local function CanCeaseSeePlayer(model, character, root)
+
+    local origin = GetCeaseOrigin(model)
+    local direction = root.Position - origin
+
+    local distance = direction.Magnitude
+
+    if distance > DETECTION_RANGE then
+        return false
+    end
+
+    if distance <= SAFE_CONTACT_DISTANCE then
+        return false
+    end
+
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {model}
+    params.IgnoreWater = true
+
+    local result = workspace:Raycast(
+        origin,
+        direction,
+        params
+    )
+
+    if result then
+        return result.Instance:IsDescendantOf(character)
+    end
+
+    return false
+end
+
+--==================================================
+-- MONITOR PLAYER
+--==================================================
+
+RunService.Heartbeat:Connect(function(deltaTime)
+
+    elapsed += deltaTime
+
+    if elapsed < SAMPLE_INTERVAL then
+        return
+    end
+
+    elapsed = 0
+
+    local character = Player.Character
+
+    if not character then
+        lastPosition = nil
+        return
+    end
+
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    local root = character:FindFirstChild("HumanoidRootPart")
+
+    if not humanoid or not root or humanoid.Health <= 0 then
+        lastPosition = nil
+        return
+    end
+
+    -- First sample after spawn
+    if not lastPosition then
+        lastPosition = root.Position
+        return
+    end
+
+    -- Measure actual character displacement.
+    -- Camera shake does not change HumanoidRootPart position.
+
+    local currentPosition = root.Position
+    local movementDistance = (currentPosition - lastPosition).Magnitude
+
+    lastPosition = currentPosition
+
+    -- Ignore tiny movement / camera shake
+
+    if movementDistance < MOVEMENT_THRESHOLD then
+        return
+    end
+
+    -- Find Cease
+
+    local ceaseModel = FindCeaseModel()
+
+    if not ceaseModel then
+        return
+    end
+
+    -- Require actual line of sight
+
+    if not CanCeaseSeePlayer(ceaseModel, character, root) then
+        return
+    end
+
+    -- Cooldown
+
+    if os.clock() - lastDamageTime < DAMAGE_COOLDOWN then
+        return
+    end
+
+    lastDamageTime = os.clock()
+
+    -- Apply damage
+    humanoid:TakeDamage(DAMAGE_AMOUNT)
+
+    warn("[CEASE] Player movement detected. Damage:", DAMAGE_AMOUNT)
+
+end)
+
+warn("[CEASE] Custom movement detection loaded.")
