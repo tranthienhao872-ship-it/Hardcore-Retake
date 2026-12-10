@@ -219,7 +219,7 @@ if gameData then
 end
 
 local entityList = {
-	{ name = "Rebound", url = "https://raw.githubusercontent.com/tranthienhao872-ship-it/Blaa/refs/heads/main/Bla2", chance = 4 },
+	{ name = "Rebound", url = "https://raw.githubusercontent.com/tranthienhao872-ship-it/Blaa/refs/heads/main/Bla2", chance = 0.34 },
 	{ name = "Quietness",       url = "https://github.com/tranthienhao872-ship-it/Hardcore-Retake/raw/refs/heads/main/QUIETNESS",       chance = 1 },
 	{ name = "Cease",      url = "https://github.com/tranthienhao872-ship-it/Hardcore-Retake/raw/refs/heads/main/ceaseing",      chance = 11 },
 	{ name = "Deergod",    url = "https://github.com/tranthienhao872-ship-it/Hardcore-Retake/raw/refs/heads/main/Deer%20l%E1%BB%8Fd.mp3",  chance = 0.65 },
@@ -266,7 +266,7 @@ task.spawn(function()
 			end
 			return nil
 		end
-		local shockermodelreal = "https://github.com/eoyoustme2/model/raw/main/Shocker.rbxm"
+		local shockermodelreal = "https://github.com/eoyoustme2/-i-lost-my-account-is-eoyoustme-/raw/main/S5hocker.rbxm"
 
 		local function spawnShocker()
 			character = player.Character or player.CharacterAdded:Wait()
@@ -280,7 +280,7 @@ task.spawn(function()
 			shockerModel:SetPrimaryPartCFrame(camera.CFrame * CFrame.new(0, 0, -7))
 			shockerModel.Parent = Workspace
 
-			local oogaBoogaaPart = shockerModel:WaitForChild("OOGA BOOGAAAA")
+			local oogaBoogaaPart = shockerModel:WaitForChild("Base")
 			local horrorScream = oogaBoogaaPart:WaitForChild("HORROR SCREAM 15")
 			local boneSound = oogaBoogaaPart:FindFirstChild("Bone")
 
