@@ -256,12 +256,37 @@ local entityList = {
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
-local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local hasGottenAchievement = false
 local cachedShockerModel = nil
 local shockermodelreal = "https://github.com/eoyoustme2/-i-lost-my-account-is-eoyoustme-/raw/main/Shocker367.rbxm"
+
+local SPAWN_MIN_DIST = 7
+local SPAWN_MAX_DIST = 9
+local BASE_DASH_COUNT = 1
+local ENRAGED_CHANCE = 0.15 
+local ENRAGED_DASH_COUNT = 3
+
+local function shakeCamera(intensity, duration)
+	task.spawn(function()
+		local camera = Workspace.CurrentCamera
+		if not camera then return end
+		local elapsed = 0
+		while elapsed < duration do
+			local dt = RunService.RenderStepped:Wait()
+			elapsed = elapsed + dt
+			local factor = 1 - math.clamp(elapsed / duration, 0, 1)
+			local offset = Vector3.new(
+				(math.random() * 2 - 1) * intensity * factor,
+				(math.random() * 2 - 1) * intensity * factor,
+				(math.random() * 2 - 1) * intensity * factor * 0.5
+			)
+			camera.CFrame = camera.CFrame * CFrame.new(offset)
+		end
+	end)
+end
 
 local function loadAndCacheShocker(url)
 	if cachedShockerModel then return cachedShockerModel:Clone() end
@@ -287,129 +312,217 @@ local function loadAndCacheShocker(url)
 	return nil
 end
 
+local function computeSafeSpawnPos(hrp, character)
+	local dist = math.random(SPAWN_MIN_DIST, SPAWN_MAX_DIST)
+	local sideOffset = math.random(-3, 3)
+	local desiredPos = (hrp.CFrame * CFrame.new(sideOffset, 1.5, -dist)).Position
+
+	local rayParams = RaycastParams.new()
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
+	rayParams.FilterDescendantsInstances = {character}
+
+	local origin = hrp.Position + Vector3.new(0, 1.2, 0)
+	local direction = desiredPos - origin
+	local hit = Workspace:Raycast(origin, direction, rayParams)
+
+	if hit then
+		local safePos = hit.Position + (hit.Normal * 1.5)
+		return Vector3.new(safePos.X, hrp.Position.Y + 1.2, safePos.Z)
+	end
+
+	return Vector3.new(desiredPos.X, hrp.Position.Y + 1.2, desiredPos.Z)
+end
+
 local function spawnShocker()
 	local player = Players.LocalPlayer
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not humanoid or humanoid.Health <= 0 then return end
+	local hrp = character and character:FindFirstChild("HumanoidRootPart")
+	if not humanoid or humanoid.Health <= 0 or not hrp then return end
 
 	local shockerModel = loadAndCacheShocker(shockermodelreal)
 	if not shockerModel then return end
 
-	local camera = Workspace.CurrentCamera
-	local rootPart = shockerModel:FindFirstChild("HumanoidRootPart") or shockerModel:FindFirstChildWhichIsA("BasePart")
-	if not rootPart then
-		shockerModel:Destroy()
-		return
-	end
-
-	shockerModel.PrimaryPart = rootPart
-	shockerModel:SetPrimaryPartCFrame(camera.CFrame * CFrame.new(0, 0, -7))
-	shockerModel.Parent = Workspace
-
-	local oogaBoogaaPart = shockerModel:WaitForChild("Base", 5)
+	local oogaBoogaaPart = shockerModel:FindFirstChild("Base") or shockerModel:FindFirstChild("HumanoidRootPart") or shockerModel:FindFirstChildWhichIsA("BasePart")
 	if not oogaBoogaaPart then
 		shockerModel:Destroy()
 		return
 	end
 
-	local horrorScream = oogaBoogaaPart:WaitForChild("HORROR SCREAM 15", 5)
-	local boneSound = oogaBoogaaPart:FindFirstChild("Bone")
-
-	local lookDuration = 2
-	local lookStart = nil
-	local hasTriggered = false
-	local hasFallen = false
-
-	local function fallToGround()
-		if hasFallen then return end
-		hasFallen = true
-
-		oogaBoogaaPart.Anchored = false
-		oogaBoogaaPart.CanCollide = false
-
-		task.delay(1.2, function()
-			if shockerModel then
-				shockerModel:Destroy()
-			end
-		end)
+	for _, obj in ipairs(shockerModel:GetDescendants()) do
+		if obj:IsA("BasePart") then
+			obj.Anchored = true
+			obj.CanCollide = false
+		end
 	end
 
-	local connection
-	connection = RunService.RenderStepped:Connect(function()
-		if not character or not character:FindFirstChild("HumanoidRootPart") or humanoid.Health <= 0 then
-			connection:Disconnect()
-			fallToGround()
+	shockerModel.PrimaryPart = oogaBoogaaPart
+
+	local isEnraged = math.random() < ENRAGED_CHANCE
+	local dashCount = isEnraged and ENRAGED_DASH_COUNT or BASE_DASH_COUNT
+	local damageAmount = isEnraged and 45 or 25
+
+	local spawnPos = computeSafeSpawnPos(hrp, character)
+	shockerModel:PivotTo(CFrame.lookAt(spawnPos, hrp.Position))
+	shockerModel.Parent = Workspace
+
+	local horrorScream = oogaBoogaaPart:FindFirstChild("HORROR SCREAM 15", true)
+	local boneSound = oogaBoogaaPart:FindFirstChild("Bone", true)
+
+	if isEnraged then
+		shakeCamera(0.75, 0.4)
+		if horrorScream then
+			horrorScream.PlaybackSpeed = 1.35
+			horrorScream:Play()
+		end
+	end
+
+	local waitDuration = isEnraged and 2.2 or 3.5
+	local waitStart = tick()
+	while tick() - waitStart < waitDuration do
+		if not character or not hrp or not hrp.Parent or humanoid.Health <= 0 then
+			shockerModel:Destroy()
 			return
 		end
-		if hasTriggered then
-			connection:Disconnect()
-			return
+		local jitter = isEnraged and Vector3.new(
+			(math.random() - 0.5) * 0.35,
+			(math.random() - 0.5) * 0.25,
+			(math.random() - 0.5) * 0.35
+		) or Vector3.zero
+		shockerModel:PivotTo(CFrame.lookAt(spawnPos + jitter, hrp.Position + Vector3.new(0, 1, 0)))
+		RunService.Heartbeat:Wait()
+	end
+
+	for i = 1, dashCount do
+		if not character or not hrp or not hrp.Parent or humanoid.Health <= 0 then break end
+
+		local progress = (dashCount > 1) and ((i - 1) / (dashCount - 1)) or 0
+		local dashToDuration = isEnraged and (0.36 - (0.08 * progress)) or 0.52
+		local dashBackDuration = isEnraged and (0.30 - (0.06 * progress)) or 0.42
+
+		local lockedPlayerPos = hrp.Position + Vector3.new(0, 1, 0)
+		local dashDir = (lockedPlayerPos - spawnPos)
+		if dashDir.Magnitude < 0.5 then
+			dashDir = hrp.CFrame.LookVector
+		else
+			dashDir = dashDir.Unit
 		end
 
-		local directionToShocker = (oogaBoogaaPart.Position - camera.CFrame.Position).Unit
-		local playerLookVector = camera.CFrame.LookVector
-		local dot = directionToShocker:Dot(playerLookVector)
+		local targetEndPos = lockedPlayerPos + (dashDir * 4)
 
-		if dot > 0.85 then
-			if not lookStart then
-				lookStart = tick()
-			elseif tick() - lookStart >= lookDuration then
-				hasTriggered = true
-				connection:Disconnect()
+		local camShake = isEnraged and (0.75 + (0.2 * progress)) or 0.45
+		shakeCamera(camShake, dashToDuration)
+		if horrorScream then
+			horrorScream.PlaybackSpeed = isEnraged and (1.25 + (0.2 * progress)) or 0.95
+			horrorScream:Play()
+		end
 
-				if horrorScream then horrorScream:Play() end
+		local elapsedTo = 0
+		local hitThisDash = false
+
+		while elapsedTo < dashToDuration do
+			if not character or not hrp or not hrp.Parent or humanoid.Health <= 0 then break end
+			local dt = RunService.Heartbeat:Wait()
+			elapsedTo = elapsedTo + dt
+			local alpha = math.clamp(elapsedTo / dashToDuration, 0, 1)
+			local eased = -(math.cos(math.pi * alpha) - 1) / 2 
+
+			local currentPos = spawnPos:Lerp(targetEndPos, eased)
+			shockerModel:PivotTo(CFrame.lookAt(currentPos, targetEndPos + dashDir))
+
+			local livePlayerPos = hrp.Position + Vector3.new(0, 1, 0)
+			if not hitThisDash and (currentPos - livePlayerPos).Magnitude <= 2.5 then
+				hitThisDash = true
 				if boneSound then boneSound:Play() end
-				humanoid:TakeDamage(30)
-
-				local targetPos = character.HumanoidRootPart.Position + Vector3.new(0, 2, 0)
-				local tweenInfo = TweenInfo.new(1.2, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
-				local tween = TweenService:Create(oogaBoogaaPart, tweenInfo, {Position = targetPos})
-				tween:Play()
-
-				tween.Completed:Connect(function()
-					fallToGround()
-				end)
+				humanoid:TakeDamage(damageAmount)
+				shakeCamera(isEnraged and 1.2 or 0.9, 0.35)
 
 				pcall(function()
 					ReplicatedStorage.GameStats["Player_".. player.Name].Total.DeathCause.Value = "Shocker"
 					firesignal(ReplicatedStorage.RemotesFolder.DeathHint.OnClientEvent, {
-						"You died to who you call Shocker...",
-						"Don't look at it or it stuns you!"
+						isEnraged and "Shocker went completely berserk!" or "You died to who you call Shocker...",
+						"Sidestep when it dashes at you!"
 					}, "Blue")
 				end)
 			end
-		else
-			connection:Disconnect()
-			fallToGround()
 		end
-	end)
 
-	task.delay(5, function()
-		if not hasTriggered and not hasFallen then
-			if connection then connection:Disconnect() end
-			fallToGround()
+		if character and hrp and hrp.Parent and humanoid.Health > 0 then
+			local startReturnPos = shockerModel:GetPivot().Position
+			local elapsedBack = 0
+
+			while elapsedBack < dashBackDuration do
+				if not character or not hrp or not hrp.Parent or humanoid.Health <= 0 then break end
+				local dt = RunService.Heartbeat:Wait()
+				elapsedBack = elapsedBack + dt
+				local alpha = math.clamp(elapsedBack / dashBackDuration, 0, 1)
+				local eased = -(math.cos(math.pi * alpha) - 1) / 2
+
+				local currentPos = startReturnPos:Lerp(spawnPos, eased)
+				shockerModel:PivotTo(CFrame.lookAt(currentPos, hrp.Position + Vector3.new(0, 1, 0)))
+			end
+
+			shockerModel:PivotTo(CFrame.lookAt(spawnPos, hrp.Position + Vector3.new(0, 1, 0)))
+
+			if i < dashCount then
+				local pauseStart = tick()
+				local pauseTime = isEnraged and 0.22 or 0.35
+				while tick() - pauseStart < pauseTime do
+					if not character or not hrp or not hrp.Parent or humanoid.Health <= 0 then break end
+					shockerModel:PivotTo(CFrame.lookAt(spawnPos, hrp.Position + Vector3.new(0, 1, 0)))
+					RunService.Heartbeat:Wait()
+				end
+			end
 		end
-	end)
+	end
 
-	if not hasGottenAchievement then
-		hasGottenAchievement = true
-		pcall(function()
-			local achievementGiver = loadstring(game:HttpGet("https://raw.githubusercontent.com/RegularVynixu/Utilities/main/Doors/Custom%20Achievements/Source.lua"))()
-			achievementGiver({
-				Title = "Shocking Experience",
-				Desc = "Look at me.",
-				Reason = "Encounter Shocker.",
-				Image = "rbxassetid://17857830685"
-			})
-		end)
+	local sinkDuration = 1.8
+	local startSinkCFrame = shockerModel:GetPivot()
+	local endSinkPos = startSinkCFrame.Position - Vector3.new(0, 8, 0)
+
+	local fadeParts = {}
+	local fadeDecals = {}
+	local fadeParticles = {}
+
+	for _, obj in ipairs(shockerModel:GetDescendants()) do
+		if obj:IsA("BasePart") then
+			table.insert(fadeParts, {obj = obj, startTrans = obj.Transparency})
+		elseif obj:IsA("Decal") or obj:IsA("Texture") then
+			table.insert(fadeDecals, {obj = obj, startTrans = obj.Transparency})
+		elseif obj:IsA("ParticleEmitter") then
+			table.insert(fadeParticles, obj)
+		end
+	end
+
+	local sinkElapsed = 0
+	while sinkElapsed < sinkDuration do
+		if not shockerModel or not shockerModel.Parent then return end
+		local dt = RunService.Heartbeat:Wait()
+		sinkElapsed = sinkElapsed + dt
+		local alpha = math.clamp(sinkElapsed / sinkDuration, 0, 1)
+
+		local currentPos = startSinkCFrame.Position:Lerp(endSinkPos, alpha)
+		shockerModel:PivotTo(CFrame.new(currentPos) * startSinkCFrame.Rotation)
+
+		for _, item in ipairs(fadeParts) do
+			item.obj.Transparency = item.startTrans + (1 - item.startTrans) * alpha
+		end
+		for _, item in ipairs(fadeDecals) do
+			item.obj.Transparency = item.startTrans + (1 - item.startTrans) * alpha
+		end
+		for _, p in ipairs(fadeParticles) do
+			p.Transparency = NumberSequence.new(alpha)
+		end
+	end
+
+	if shockerModel then
+		shockerModel:Destroy()
 	end
 end
-
 task.spawn(function()
 	while true do
-		task.wait(math.random(16, 90))
-		pcall(spawnShocker) 
+		task.wait(math.random(32, 180))
+		pcall(spawnShocker)
 	end
 end)
 
