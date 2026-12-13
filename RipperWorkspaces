@@ -1,0 +1,646 @@
+
+getgenv().OgHungerNewSpawner = nil
+
+local TweenService = game:GetService("TweenService")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+
+local LocalPlayer = Players.LocalPlayer
+
+local success, Spawner = pcall(function()
+	return loadstring(game:HttpGet(
+		"https://raw.githubusercontent.com/eoyoustme/Mayhem-Remake/refs/heads/main/OgHungerNewSpawner"
+	))()
+end)
+
+if not success or not Spawner then
+	warn("Không thể tải OgHungerNewSpawner")
+	return
+end
+
+--========================================
+-- RANDOM CHANCES
+--========================================
+
+local RandomGenerator = Random.new()
+
+-- 0.45% Rebound đúng 1 lần
+local ShouldRebound = RandomGenerator:NextNumber() < 0.0045
+
+print("Ripper Rebound:", ShouldRebound)
+
+--========================================
+-- CREATE ENTITY
+--========================================
+
+local entity = Spawner:Create({
+
+	Entity = {
+		Name = "Ripper Moving",
+		Asset = "https://github.com/tranthienhao872-ship-it/Model-Hc-Retake-/raw/refs/heads/main/model%20130420265455102%20Studio%20Mobi%20WorkspaceRipper(1).rbxmx",
+		HeightOffset = -1
+	},
+
+	Lights = {
+		Flicker = {
+			Enabled = true,
+			Duration = 1
+		},
+		Shatter = true,
+		Repair = false
+	},
+
+	Earthquake = {
+		Enabled = true
+	},
+
+	Spawned = {
+		ChangeColorWhenSpawn = false,
+		Rainbow = false,
+		Color = Color3.fromRGB(0, 85, 255)
+	},
+
+	CameraShake = {
+		Enabled = true,
+		Range = 156,
+		Values = {8, 10, 0.1, 1}
+	},
+
+	Movement = {
+		Speed = 216,
+		SpeedFast = 470,
+		MoveFastNotEnter = false,
+		IsMoveWhenWHere = false,
+		Delay = 6.7,
+
+		Reversed = false,
+
+		EndWhenEnterLatestRoom = false,
+		EndDelay = 0,
+
+		ReboundMoving = ShouldRebound,
+		TweenSecond = 1.5,
+
+		ReboundMoveStyle = false,
+		ReboundStyleTimes = 5,
+		ReboundStyleSound = "rbxassetid://9114221327",
+		ReboundStyleVolume = 5,
+		ReboundStyleDelay = 2,
+		IsMoveBackWardAndMore = false,
+
+		FasterAndFaster = false,
+		ChasePlayerWhenSee = false,
+		SpeedWhenChase = 35,
+
+		GlitchMove = false,
+		GlitchMoveSoundId = "rbxassetid://0",
+
+		Fakeout = {
+			Enabled = false,
+			RandomFakeout = false,
+			EndSound = "rbxassetid://0",
+			EndDelay = 2,
+			SpeedMultiplier = 1
+		}
+	},
+
+	Jumpscare = {
+		Enabled = true,
+		Image1 = "rbxassetid://11253398403",
+		Image2 = "rbxassetid://12293509957",
+		Sound1 = "rbxassetid://0",
+		Sound2 = "rbxassetid://109582246349306",
+
+		Tease = {
+			[1] = true,
+			Min = 1,
+			Max = 1
+		},
+
+		Flashing = {
+			[1] = true,
+			[2] = Color3.fromRGB(255, 255, 255)
+		},
+
+		Shake = true
+	},
+
+	Rebounding = {
+		Enabled = ShouldRebound,
+		Type = "Ambush",
+		Min = 1,
+		Max = 1,
+		Delay = 2
+	},
+
+	Damage = {
+		Enabled = true,
+		KillOnMove = false,
+		Range = 40,
+		Amount = 340,
+		Cooldown = 1,
+		IgnoreHiding = false,
+
+		JumpscareRipper = {
+			Enabled = true,
+			TargetPartName = "Ripe",
+			AttachmentName = "ripe",
+			ParticleName = "ParticleEmitter",
+			ParticleTexture = "rbxassetid://12737595583",
+			SoundUrl = "https://github.com/tranthienhao872-ship-it/back/raw/main/Kill_with_static.mp3",
+			SlamSoundId = "rbxassetid://0",
+			EndSoundId = "rbxassetid://4988621968",
+
+			Images = {
+				"rbxassetid://8482795900",
+				"rbxassetid://236542974",
+				"rbxassetid://184251462",
+				"rbxassetid://236777652"
+			},
+
+			FlashDuration = 1.6
+		}
+	},
+
+	Crucifixion = {
+		Type = "Guiding",
+		Enabled = true,
+		Range = 40,
+		Resist = false,
+		Break = true
+	},
+
+	Death = {
+		Type = "Guiding",
+		Hints = {
+			"Oh you die by Ripper..",
+			"Hide if you see him..",
+			"Or you been ripped..",
+			"Good luck!.."
+		},
+		Cause = "Ripper"
+	}
+})
+
+--========================================
+-- RED SCREEN
+--========================================
+
+local redEffect = nil
+local redFadeStarted = false
+
+local function PlayRedScreen()
+	if redEffect then
+		redEffect:Destroy()
+	end
+
+	redFadeStarted = false
+
+	redEffect = Instance.new("ColorCorrectionEffect")
+	redEffect.Name = "RipperRedEffect"
+	redEffect.TintColor = Color3.fromRGB(255, 255, 255)
+	redEffect.Saturation = 0
+	redEffect.Contrast = 0
+	redEffect.Brightness = 0
+	redEffect.Parent = Lighting
+
+	TweenService:Create(
+		redEffect,
+		TweenInfo.new(3, Enum.EasingStyle.Sine, Enum.EasingDirection.Out),
+		{
+			TintColor = Color3.fromRGB(255, 89, 89),
+			Saturation = -0.15,
+			Contrast = 0.15,
+			Brightness = -0.025
+		}
+	):Play()
+end
+
+local function FadeOutRedScreen()
+	if redFadeStarted or not redEffect or not redEffect.Parent then
+		return
+	end
+
+	redFadeStarted = true
+
+	local fadeOut = TweenService:Create(
+		redEffect,
+		TweenInfo.new(9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+		{
+			TintColor = Color3.fromRGB(255, 255, 255),
+			Saturation = 0,
+			Contrast = 0,
+			Brightness = 0
+		}
+	)
+
+	fadeOut:Play()
+	fadeOut.Completed:Wait()
+
+	if redEffect then
+		redEffect:Destroy()
+		redEffect = nil
+	end
+
+	redFadeStarted = false
+end
+
+--========================================
+-- INDEPENDENT SOUND SYSTEM
+--========================================
+
+local IndependentSounds = {}
+
+local function PlayExtraSound(soundId, volume)
+	local sound = Instance.new("Sound")
+	sound.Name = "RipperIndependentSound"
+	sound.SoundId = "rbxassetid://" .. tostring(soundId)
+	sound.Volume = volume
+	sound.Looped = false
+	sound.Parent = SoundService
+
+	table.insert(IndependentSounds, sound)
+
+	local cleaned = false
+
+	local function Cleanup()
+		if cleaned then
+			return
+		end
+
+		cleaned = true
+
+		for i, item in ipairs(IndependentSounds) do
+			if item == sound then
+				table.remove(IndependentSounds, i)
+				break
+			end
+		end
+
+		if sound and sound.Parent then
+			sound:Destroy()
+		end
+	end
+
+	sound.Ended:Connect(Cleanup)
+	sound:Play()
+
+	return sound
+end
+
+--========================================
+-- SPAWN SOUNDS
+-- SPECIAL INTRO REMOVED
+--========================================
+
+local function PlaySpawnSounds()
+
+	local sound1 = Instance.new("Sound")
+	sound1.Name = "RipperTransitionSound"
+	sound1.SoundId = "rbxassetid://1318185544"
+	sound1.Volume = 5.5
+	sound1.PlaybackSpeed = 1
+	sound1.Parent = SoundService
+
+	local pitch1 = Instance.new("PitchShiftSoundEffect")
+	pitch1.Octave = 0.8
+	pitch1.Parent = sound1
+
+	local pitch2 = Instance.new("PitchShiftSoundEffect")
+	pitch2.Octave = 0.5
+	pitch2.Parent = sound1
+
+	local equalizer = Instance.new("EqualizerSoundEffect")
+	equalizer.LowGain = 0
+	equalizer.MidGain = 0
+	equalizer.HighGain = 0
+	equalizer.Parent = sound1
+
+	local distortion = Instance.new("DistortionSoundEffect")
+	distortion.Level = 0.95
+	distortion.Parent = sound1
+
+	sound1:Play()
+
+	sound1.Ended:Connect(function()
+		if sound1 and sound1.Parent then
+			sound1:Destroy()
+		end
+	end)
+
+	local sound2 = Instance.new("Sound")
+	sound2.Name = "RipperLoudSpawnSound"
+	sound2.SoundId = "rbxassetid://9125713501"
+	sound2.Volume = 5
+	sound2.PlaybackSpeed = 0.6
+	sound2.Parent = SoundService
+
+	local echo2 = Instance.new("EchoSoundEffect")
+	echo2.Delay = 0.35
+	echo2.Feedback = 0.65
+	echo2.DryLevel = 0
+	echo2.WetLevel = -2
+	echo2.Parent = sound2
+
+	local reverb2 = Instance.new("ReverbSoundEffect")
+	reverb2.DecayTime = 5
+	reverb2.Density = 1
+	reverb2.Diffusion = 1
+	reverb2.DryLevel = 0
+	reverb2.WetLevel = 0
+	reverb2.Parent = sound2
+
+	sound2:Play()
+
+	sound2.Ended:Connect(function()
+		task.delay(12, function()
+			if sound2 and sound2.Parent then
+				sound2:Destroy()
+			end
+		end)
+	end)
+
+	PlayExtraSound(12971875415, 6)
+end
+
+--========================================
+-- CAMERA SHAKE
+--========================================
+
+local function PlayCameraShake(magnitude, roughness, fadeIn, fadeOut)
+	task.spawn(function()
+		local CameraShaker =
+			ReplicatedStorage:FindFirstChild("CameraShaker")
+			or (
+				ReplicatedStorage:FindFirstChild("Modules")
+				and ReplicatedStorage.Modules:FindFirstChild("CameraShaker")
+			)
+
+		if not CameraShaker then
+			return
+		end
+
+		local camera = workspace.CurrentCamera
+		if not camera then
+			return
+		end
+
+		local ok, CameraShakerModule = pcall(require, CameraShaker)
+
+		if not ok or not CameraShakerModule then
+			return
+		end
+
+		local camShake = CameraShakerModule.new(
+			Enum.RenderPriority.Camera.Value,
+			function(shakeCf)
+				camera.CFrame = camera.CFrame * shakeCf
+			end
+		)
+
+		camShake:Start()
+		camShake:ShakeOnce(magnitude, roughness, fadeIn, fadeOut)
+	end)
+end
+
+local function PlaySpawnShake()
+	PlayCameraShake(5, 7, 0.3, 2.5)
+end
+
+local function PlayDespawnShake()
+	PlayCameraShake(3, 4, 0.2, 1.5)
+end
+
+--========================================
+-- PROXIMITY SOUND
+--========================================
+
+local PASS_DISTANCE = 40
+local PASS_SOUND_ID = "rbxassetid://88076755325808"
+
+local passSound = nil
+local passTween = nil
+local passToken = 0
+local proximityRunning = false
+local passIsActive = false
+
+local function GetRipperRoot()
+	local model = workspace:FindFirstChild("Ripper Moving", true)
+
+	if not model then
+		return nil
+	end
+
+	if model:IsA("Model") then
+		return model.PrimaryPart
+			or model:FindFirstChild("HumanoidRootPart", true)
+			or model:FindFirstChildWhichIsA("BasePart", true)
+	elseif model:IsA("BasePart") then
+		return model
+	end
+
+	return nil
+end
+
+local function GetPlayerRoot()
+	local character = LocalPlayer.Character
+
+	if not character then
+		return nil
+	end
+
+	return character:FindFirstChild("HumanoidRootPart")
+end
+
+local function StartPassSound()
+	if passIsActive then
+		return
+	end
+
+	passIsActive = true
+
+	if not passSound then
+		passSound = Instance.new("Sound")
+		passSound.Name = "RipperPassingSound"
+		passSound.SoundId = PASS_SOUND_ID
+		passSound.Volume = 0
+		passSound.Looped = true
+		passSound.Parent = SoundService
+	end
+
+	passToken += 1
+
+	if passTween then
+		passTween:Cancel()
+		passTween = nil
+	end
+
+	if not passSound.IsPlaying then
+		passSound:Play()
+	end
+
+	passTween = TweenService:Create(
+		passSound,
+		TweenInfo.new(0.25, Enum.EasingStyle.Sine, Enum.EasingDirection.Out),
+		{Volume = 5}
+	)
+
+	passTween:Play()
+end
+
+local function StopPassSound()
+	if not passSound or not passIsActive then
+		return
+	end
+
+	passIsActive = false
+	passToken += 1
+
+	local currentToken = passToken
+
+	if passTween then
+		passTween:Cancel()
+		passTween = nil
+	end
+
+	local tween = TweenService:Create(
+		passSound,
+		TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.Out),
+		{Volume = 0}
+	)
+
+	passTween = tween
+	tween:Play()
+
+	task.spawn(function()
+		tween.Completed:Wait()
+
+		if currentToken == passToken and passSound then
+			passSound:Stop()
+			passSound.Volume = 0
+		end
+	end)
+end
+
+local function StartProximityDetection()
+	if proximityRunning then
+		return
+	end
+
+	proximityRunning = true
+
+	task.spawn(function()
+		while proximityRunning do
+			local ripperRoot = GetRipperRoot()
+			local playerRoot = GetPlayerRoot()
+
+			if ripperRoot and playerRoot then
+				local distance = (
+					ripperRoot.Position - playerRoot.Position
+				).Magnitude
+
+				if distance <= PASS_DISTANCE then
+					StartPassSound()
+				else
+					StopPassSound()
+				end
+			else
+				StopPassSound()
+			end
+
+			task.wait(0.12)
+		end
+
+		StopPassSound()
+	end)
+end
+
+local function StopProximityDetection()
+	proximityRunning = false
+	StopPassSound()
+
+	if passSound then
+		passSound:Stop()
+		passSound:Destroy()
+		passSound = nil
+	end
+
+	passIsActive = false
+end
+
+--========================================
+-- CALLBACKS
+--========================================
+
+entity:SetCallback("OnSpawned", function()
+	PlaySpawnSounds()
+	PlayRedScreen()
+	PlaySpawnShake()
+	StartProximityDetection()
+end)
+
+entity:SetCallback("OnStartMoving", function()
+end)
+
+entity:SetCallback("OnEnterRoom", function(room: Model, firstTime: boolean)
+end)
+
+entity:SetCallback("OnLookAt", function(lineOfSight: boolean)
+end)
+
+entity:SetCallback("OnRebounding", function(startOfRebound: boolean)
+end)
+
+entity:SetCallback("PlayerGetSee", function()
+end)
+
+entity:SetCallback("EndWhenGO", function()
+end)
+
+entity:SetCallback("OnDespawning", function()
+	-- Không dừng âm thanh ở đây.
+end)
+
+entity:SetCallback("OnDespawned", function()
+	PlayExtraSound(126631007956569, 3.6)
+
+	PlayDespawnShake()
+
+	task.spawn(FadeOutRedScreen)
+
+	StopProximityDetection()
+end)
+
+entity:SetCallback("OnDamagePlayer", function(newHealth: number)
+end)
+
+entity:SetCallback("OnReachedNode", function(node: BasePart)
+end)
+
+entity:SetCallback("OnKillPlayer", function()
+end)
+
+entity:SetCallback("CrucifixionOverwrite", function()
+end)
+
+entity:SetCallback("OnFakeoutStart", function()
+end)
+
+entity:SetCallback("OnFakeoutEnd", function()
+end)
+
+entity:SetCallback("OnReboundStyle", function(newEntity: any)
+end)
+
+entity:SetCallback("OnNotReachedLatestRoom", function(room: Model, latestRoom: Model)
+end)
+
+entity:SetCallback("OnReachedLatestRoom", function(room: Model)
+end)
+
+entity:SetCallback("OnLeftLatestRoom", function(room: Model)
+end)
+
+entity:Run(true)
