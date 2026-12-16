@@ -333,7 +333,7 @@ local function PlaySpawnSounds()
 	local sound2 = Instance.new("Sound")
 	sound2.Name = "RipperLoudSpawnSound"
 	sound2.SoundId = "rbxassetid://9125713501"
-	sound2.Volume = 5
+	sound2.Volume = 2.2
 	sound2.PlaybackSpeed = 0.6
 	sound2.Parent = SoundService
 
@@ -417,7 +417,7 @@ end
 -- PROXIMITY SOUND
 --========================================
 
-local PASS_DISTANCE = 40
+local PASS_DISTANCE = 50
 local PASS_SOUND_ID = "rbxassetid://88076755325808"
 
 local passSound = nil
