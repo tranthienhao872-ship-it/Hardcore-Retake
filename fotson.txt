@@ -106,7 +106,7 @@ else
 		end
 		local hrp = character:FindFirstChild("HumanoidRootPart")
 		if not hrp then return false end
-		return IsNearLightFixture(hrp.Position, 20)
+		return IsNearLightFixture(hrp.Position, 7.8)
 	end
 
 	local function ShowCaption(text, displayTime)
