@@ -39,7 +39,7 @@ local entity = Spawner:Create({
 
 	Entity = {
 		Name = "Ripper Moving",
-		Asset = "https://github.com/tranthienhao872-ship-it/Model-Hc-Retake-/raw/refs/heads/main/model%20130420265455102%20Studio%20Mobi%20WorkspaceRipper(1).rbxmx",
+		Asset = "https://github.com/tranthienhao872-ship-it/Model-Hc-Retake-/raw/refs/heads/main/model%202913303231%20Obby%20Creator%20WorkspaceRipper.rbxmx",
 		HeightOffset = -1
 	},
 
