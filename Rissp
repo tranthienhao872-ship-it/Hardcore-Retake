@@ -1,0 +1,532 @@
+getgenv().OgHungerNewSpawner = nil
+
+local SoundService = game:GetService("SoundService")
+local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
+local Players = game:GetService("Players")
+
+local LocalPlayer = Players.LocalPlayer
+
+--====== RIPPER RED SCREEN ======--
+
+local RED_COLOR = Color3.fromRGB(255, 111, 111)
+local RED_FADE_IN = 2.5
+local RED_FADE_OUT = 2.5
+
+local RedEffect = Lighting:FindFirstChild("RipperRedEffect")
+
+if not RedEffect then
+RedEffect = Instance.new("ColorCorrectionEffect")
+RedEffect.Name = "RipperRedEffect"
+RedEffect.TintColor = Color3.fromRGB(255, 255, 255)
+RedEffect.Parent = Lighting
+end
+
+local RedTween
+
+local function FadeRedScreen(enabled)
+if RedTween then
+RedTween:Cancel()
+RedTween = nil
+end
+
+local targetColor = enabled
+and RED_COLOR
+or Color3.fromRGB(255, 255, 255)
+
+local duration = enabled and RED_FADE_IN or RED_FADE_OUT
+
+RedTween = TweenService:Create(
+RedEffect,
+TweenInfo.new(duration, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+{TintColor = targetColor}
+)
+
+RedTween:Play()
+
+end
+
+--====== CAMERA SHAKE ======--
+
+local function PlayRipperCameraShake()
+pcall(function()
+local CameraShaker =
+ReplicatedStorage:FindFirstChild("CameraShaker")
+or (
+ReplicatedStorage:FindFirstChild("Modules")
+and ReplicatedStorage.Modules:FindFirstChild("CameraShaker")
+)
+
+if CameraShaker then
+local camera = workspace.CurrentCamera
+if not camera then return end
+
+local CameraShakerModule = require(CameraShaker)
+
+local camShake = CameraShakerModule.new(      
+    Enum.RenderPriority.Camera.Value,      
+    function(shakeCf)      
+        camera.CFrame = camera.CFrame * shakeCf      
+    end      
+)      
+
+camShake:Start()      
+camShake:ShakeOnce(10, 10, 0.5, 5, 2, 0.5)
+
+end
+
+end)
+
+end
+
+--====== SOUND PARENT / RANGE ======--
+
+local function GetSoundParent()
+local character = LocalPlayer.Character
+local hrp = character and character:FindFirstChild("HumanoidRootPart")
+
+if hrp then
+return hrp
+end
+
+return SoundService
+
+end
+
+--====== CREATE SOUND ======--
+
+local function CreateSound(name, id, volume, speed, reverb, range)
+local sound = Instance.new("Sound")
+
+sound.Name = name
+sound.SoundId = "rbxassetid://" .. tostring(id)
+sound.Volume = volume
+sound.PlaybackSpeed = speed or 1
+
+if range then
+sound.RollOffMode = Enum.RollOffMode.InverseTapered
+sound.RollOffMaxDistance = range
+sound.RollOffMinDistance = 10
+end
+
+sound.Parent = GetSoundParent()
+
+if reverb then
+local echo = Instance.new("ReverbSoundEffect")
+echo.Name = "RipperWideEcho"
+echo.DecayTime = reverb.DecayTime
+echo.Density = reverb.Density
+echo.Diffusion = reverb.Diffusion
+echo.WetLevel = reverb.WetLevel
+echo.DryLevel = reverb.DryLevel
+echo.Parent = sound
+end
+
+sound:Play()
+Debris:AddItem(sound, 120)
+
+return sound
+
+end
+
+--====== RIPPER SPAWN AUDIO ======--
+
+local function PlayRipperSpawnAudio()
+
+-- 1. RIPPER ROAR
+CreateSound(
+"Ripper Roar",
+12971875415,
+5,
+1,
+{
+DecayTime = 6,
+Density = 0.9,
+Diffusion = 0.9,
+WetLevel = 0,
+DryLevel = 0
+}
+)
+
+-- 2. RIPPER AMBIENT
+CreateSound(
+"Ripper Ambient",
+1318185544,
+4,
+0.3,
+{
+DecayTime = 3,
+Density = 0.7,
+Diffusion = 0.7,
+WetLevel = -8,
+DryLevel = 0
+}
+)
+
+-- 3. DESTROYED RIPPER
+CreateSound(
+"Distroyed Ripper",
+9126282111,
+3,
+1,
+nil
+)
+
+PlayRipperCameraShake()
+
+end
+
+--====== RIPPER DESPAWN AUDIO ======--
+
+local function PlayRipperDespawnAudio()
+
+local function CreateDespawnSound(name, id, speed)
+
+local sound = Instance.new("Sound")
+
+sound.Name = name
+sound.SoundId = "rbxassetid://" .. tostring(id)
+sound.Volume = 4
+sound.PlaybackSpeed = speed
+sound.RollOffMode = Enum.RollOffMode.InverseTapered
+sound.RollOffMinDistance = 10
+sound.RollOffMaxDistance = 45
+
+sound.Parent = GetSoundParent()
+
+-- LIGHT REVERB
+local echo = Instance.new("ReverbSoundEffect")
+echo.Name = "RipperDoorEcho"
+echo.DecayTime = 2
+echo.Density = 0.65
+echo.Diffusion = 0.7
+echo.WetLevel = -10
+echo.DryLevel = 0
+echo.Parent = sound
+
+-- COMPRESSOR
+local compressor = Instance.new("CompressorSoundEffect")
+compressor.Name = "Ripper8BitCompressor"
+compressor.Threshold = -15
+compressor.Ratio = 8
+compressor.Attack = 0.05
+compressor.Release = 0.2
+compressor.GainMakeup = 3
+compressor.Parent = sound
+
+-- DISTORTION / 8-BIT STYLE
+local distortion = Instance.new("DistortionSoundEffect")
+distortion.Name = "Ripper8BitDistortion"
+distortion.Level = 0
+distortion.Parent = sound
+
+sound:Play()
+
+-- GRADUAL 8-BIT / DISTORTION EFFECT
+TweenService:Create(
+distortion,
+TweenInfo.new(
+4,
+Enum.EasingStyle.Sine,
+Enum.EasingDirection.InOut
+),
+{
+Level = 0.65
+}
+):Play()
+
+-- FADE OUT SOUND AT THE END
+task.spawn(function()
+
+local startTime = os.clock()      
+
+while sound.Parent and sound.IsPlaying and sound.TimeLength <= 0 do      
+    if os.clock() - startTime > 15 then      
+        return      
+    end      
+    task.wait(0.1)      
+end      
+
+if not sound.Parent or not sound.IsPlaying then      
+    return      
+end      
+
+local remaining = sound.TimeLength / math.max(speed, 0.01)      
+
+task.wait(math.max(remaining - 3, 0))      
+
+if sound.Parent and sound.IsPlaying then      
+    TweenService:Create(      
+        sound,      
+        TweenInfo.new(      
+            3,      
+            Enum.EasingStyle.Sine,      
+            Enum.EasingDirection.Out      
+        ),      
+        {      
+            Volume = 0      
+        }      
+    ):Play()      
+end
+
+end)
+
+Debris:AddItem(sound, 120)
+
+return sound
+
+end
+
+-- 1. RIPPER DOOR
+CreateDespawnSound(
+"Ripper Door",
+126631007956569,
+1
+)
+
+-- 2. RIPPER DOOR 2
+CreateDespawnSound(
+"Ripper Door 2",
+126645609816652,
+0.3
+)
+
+-- CAMERA SHAKE AT DESPAWN
+PlayRipperCameraShake()
+
+end
+
+--====== LOAD SPAWNER ======--
+
+local success, Spawner = pcall(function()
+return loadstring(game:HttpGet(
+"https://raw.githubusercontent.com/eoyoustme/Mayhem-Remake/refs/heads/main/OgHungerNewSpawner"
+))()
+end)
+
+if not success or not Spawner then
+return
+end
+
+--====== CREATE RIPPER ======--
+
+local entity = Spawner:Create({
+Entity = {
+Name = "Ripper",
+Asset = "https://github.com/tranthienhao872-ship-it/Model-Hc-Retake-/raw/refs/heads/main/model%20130420265455102%20Studio%20Mobi%20WorkspaceRipper(1).rbxmx",
+HeightOffset = -1
+},
+
+Lights = {
+Flicker = {
+Enabled = true,
+Duration = 10
+},
+Shatter = false,
+Repair = false
+},
+
+Earthquake = {
+Enabled = true
+},
+
+Spawned = {
+ChangeColorWhenSpawn = false,
+Rainbow = false,
+Color = Color3.fromRGB(0, 85, 255)
+},
+
+CameraShake = {
+Enabled = true,
+Range = 100,
+Values = {20, 20, 0.1, 1}
+},
+
+Movement = {
+Speed = 180,
+SpeedFast = 470,
+MoveFastNotEnter = false,
+IsMoveWhenWHere = false,
+Delay = 6,
+Reversed = false,
+EndWhenEnterLatestRoom = false,
+EndDelay = 8.9,
+
+ReboundMoving = false,
+TweenSecond = 1.5,
+
+ReboundMoveStyle = false,
+ReboundStyleTimes = 5,
+ReboundStyleSound = "rbxassetid://9114221327",
+ReboundStyleVolume = 5,
+ReboundStyleDelay = 2,
+IsMoveBackWardAndMore = false,
+
+FasterAndFaster = true,
+ChasePlayerWhenSee = false,
+SpeedWhenChase = 35,
+
+GlitchMove = false,
+GlitchMoveSoundId = "rbxassetid://0",
+
+Fakeout = {
+Enabled = false,
+RandomFakeout = false,
+EndSound = "rbxassetid://0",
+EndDelay = 2,
+SpeedMultiplier = 1
+}
+
+},
+
+Jumpscare = {
+Enabled = true,
+Image1 = "rbxassetid://11253398403",
+Image2 = "rbxassetid://12293509957",
+Sound1 = "rbxassetid://0",
+Sound2 = "rbxassetid://109582246349306",
+
+Tease = {
+[1] = true,
+Min = 1,
+Max = 1
+},
+
+Flashing = {
+[1] = true,
+[2] = Color3.fromRGB(255, 255, 255)
+},
+
+Shake = true
+
+},
+
+Rebounding = {
+Enabled = false,
+Type = "Ambush",
+Min = 1,
+Max = 1,
+Delay = 2
+},
+
+Damage = {
+Enabled = true,
+KillOnMove = false,
+Range = 40,
+Amount = 125,
+Cooldown = 1,
+IgnoreHiding = false,
+
+JumpscareRipper = {
+Enabled = true,
+TargetPartName = "Ripe",
+AttachmentName = "ripe",
+ParticleName = "ParticleEmitter",
+ParticleTexture = "rbxassetid://12737595583",
+SoundUrl = "https://github.com/eoyoustme/back/raw/main/Kill_with_static.mp3",
+SlamSoundId = "rbxassetid://0",
+EndSoundId = "rbxassetid://4988621968",
+
+Images = {      
+    "rbxassetid://8482795900",      
+    "rbxassetid://236542974",      
+    "rbxassetid://184251462",      
+    "rbxassetid://236777652"      
+},      
+
+FlashDuration = 1.6
+
+}
+
+},
+
+Crucifixion = {
+Type = "Guiding",
+Enabled = true,
+Range = 200,
+Resist = false,
+Break = false
+},
+
+Death = {
+Type = "Guiding",
+Hints = {
+"You die by Ripper..",
+"If you see red light or screaming sound.. hide..",
+"That's all",
+"Good luck.."
+},
+Cause = "Ripper"
+}
+
+})
+
+--====== CALLBACKS ======--
+
+entity:SetCallback("OnSpawned", function()
+FadeRedScreen(true)
+PlayRipperSpawnAudio()
+end)
+
+entity:SetCallback("OnStartMoving", function()
+end)
+
+entity:SetCallback("OnEnterRoom", function(room: Model, firstTime: boolean)
+end)
+
+entity:SetCallback("OnLookAt", function(lineOfSight: boolean)
+end)
+
+entity:SetCallback("OnRebounding", function(startOfRebound: boolean)
+end)
+
+entity:SetCallback("PlayerGetSee", function()
+end)
+
+entity:SetCallback("EndWhenGO", function()
+end)
+
+entity:SetCallback("OnDespawning", function()
+FadeRedScreen(false)
+PlayRipperDespawnAudio()
+end)
+
+entity:SetCallback("OnDespawned", function()
+FadeRedScreen(false)
+end)
+
+entity:SetCallback("OnDamagePlayer", function(newHealth: number)
+end)
+
+entity:SetCallback("OnReachedNode", function(node: BasePart)
+end)
+
+entity:SetCallback("OnKillPlayer", function()
+end)
+
+entity:SetCallback("CrucifixionOverwrite", function()
+end)
+
+entity:SetCallback("OnFakeoutStart", function()
+end)
+
+entity:SetCallback("OnFakeoutEnd", function()
+end)
+
+entity:SetCallback("OnReboundStyle", function(newEntity: any)
+end)
+
+entity:SetCallback("OnNotReachedLatestRoom", function(room: Model, latestRoom: Model)
+end)
+
+entity:SetCallback("OnReachedLatestRoom", function(room: Model)
+end)
+
+entity:SetCallback("OnLeftLatestRoom", function(room: Model)
+end)
+
+--====== RUN ENTITY ======--
+
+entity:Run(true)
